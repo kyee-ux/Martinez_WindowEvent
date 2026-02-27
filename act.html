@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Window Quest</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Raleway:wght@300;400;600&display=swap" rel="stylesheet"/>
+  <style>
+    /* ─── VARIABLES ─── */
+    :root {
+      --pink:       #ff3dac;
+      --pink-light: #ff80d0;
+      --pink-glow:  #ff3dac88;
+      --cream:      #fdf4f9;
+      --ivory:      #fff8fc;
+      --soft-rose:  #f5daea;
+      --mid:        #9b3e7a;
+      --dark:       #1a0516;
+      --shimmer:    linear-gradient(120deg, #ff3dac, #ffaee4, #e040a0, #ff3dac);
+      --section-bg: rgba(255,255,255,0.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Raleway', sans-serif;
+      background: #f7e9f3;
+      color: #2a0a1f;
+      overflow-x: hidden;
+    }
+
+    /* ─── SHIMMER KEYFRAMES ─── */
+    @keyframes shimmer {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px var(--pink-glow), 0 0 30px var(--pink-glow); }
+      50%       { box-shadow: 0 0 24px var(--pink), 0 0 60px var(--pink-glow); }
+    }
+    @keyframes floatUp {
+      from { opacity: 0; transform: translateY(40px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes bossShake {
+      0%, 100% { transform: translateX(0); }
+      20%      { transform: translateX(-6px); }
+      40%      { transform: translateX(6px); }
+      60%      { transform: translateX(-4px); }
+      80%      { transform: translateX(4px); }
+    }
+    @keyframes sparkle {
+      0%   { opacity: 0; transform: scale(0) rotate(0deg); }
+      50%  { opacity: 1; transform: scale(1) rotate(180deg); }
+      100% { opacity: 0; transform: scale(0) rotate(360deg); }
+    }
+    @keyframes progressShimmer {
+      0%   { background-position: -200% center; }
+      100% { background-position: 200% center; }
+    }
+    @keyframes textShimmer {
+      0%   { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+
+    /* ─── LOADING OVERLAY ─── */
+    #loading-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #1a0516;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 24px;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #loading-overlay.hidden { opacity: 0; visibility: hidden; }
+
+    .loading-logo {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(1.8rem, 5vw, 3rem);
+      background: var(--shimmer);
+      background-size: 300% 300%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 2s ease infinite;
+    }
+    .loading-sub {
+      color: var(--pink-light);
+      font-size: 1rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      opacity: 0.8;
+    }
+    .loading-bar-wrap {
+      width: min(300px, 80vw);
+      height: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .loading-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--shimmer);
+      background-size: 300% 300%;
+      animation: shimmer 1.5s ease infinite, loadFill 1.8s ease forwards;
+      border-radius: 99px;
+    }
+    @keyframes loadFill {
+      from { width: 0%; }
+      to   { width: 100%; }
+    }
+    .loading-sparkles {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .spark {
+      position: absolute;
+      width: 6px; height: 6px;
+      background: var(--pink-light);
+      border-radius: 50%;
+      animation: sparkle 2s ease-in-out infinite;
+    }
+
+    /* ─── PROGRESS BAR ─── */
+    #progress-bar {
+      position: fixed; top: 0; left: 0; z-index: 1000;
+      height: 4px; width: 0%;
+      background: linear-gradient(90deg, #ff3dac, #ffaee4, #ff3dac);
+      background-size: 200% 100%;
+      animation: progressShimmer 2s linear infinite;
+      box-shadow: 0 0 10px var(--pink), 0 0 25px var(--pink-glow);
+      transition: width 0.1s ease;
+    }
+
+    /* ─── HUD ─── */
+    #hud {
+      position: fixed; top: 16px; right: 16px; z-index: 900;
+      background: rgba(26, 5, 22, 0.82);
+      border: 1px solid var(--pink-glow);
+      border-radius: 14px;
+      padding: 14px 18px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 20px var(--pink-glow), inset 0 0 10px rgba(255,61,172,0.05);
+      min-width: 160px;
+      animation: pulseGlow 3s ease infinite;
+    }
+    .hud-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--pink-light);
+      margin-bottom: 4px;
+    }
+    .hud-value {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 0.85rem;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .hud-device {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--pink), var(--mid));
+      color: #fff;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+
+    /* ─── BOSS BANNER ─── */
+    #boss-banner {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      z-index: 950;
+      background: linear-gradient(135deg, #2a0a1f, #4a0d30);
+      border: 2px solid var(--pink);
+      border-radius: 12px;
+      padding: 12px 28px;
+      color: var(--pink-light);
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(0.75rem, 2.5vw, 1rem);
+      letter-spacing: 0.1em;
+      box-shadow: 0 0 30px var(--pink-glow), 0 4px 30px rgba(0,0,0,0.4);
+      opacity: 0; visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      white-space: nowrap;
+      animation: bossShake 0.3s ease;
+    }
+    #boss-banner.show { opacity: 1; visibility: visible; }
+
+    /* ─── DECORATIVE BG ─── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255,61,172,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(255,61,172,0.10) 0%, transparent 60%),
+        #f7e9f3;
+    }
+
+    /* ─── HERO ─── */
+    #hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; padding: 40px 24px;
+      position: relative;
+    }
+    .hero-eyebrow {
+      font-size: 0.75rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: var(--pink);
+      margin-bottom: 16px;
+      opacity: 0;
+      animation: fadeIn 0.8s ease 1.2s forwards;
+    }
+    .hero-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(2.2rem, 7vw, 5rem);
+      line-height: 1.1;
+      background: linear-gradient(135deg, #2a0a1f 0%, var(--pink) 50%, var(--mid) 100%);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: textShimmer 4s linear infinite, floatUp 1s ease 1s both;
+    }
+    .hero-sub {
+      margin-top: 20px;
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: #6b2d55;
+      max-width: 480px;
+      line-height: 1.7;
+      opacity: 0;
+      animation: fadeIn 0.8s ease 1.6s forwards;
+    }
+    .hero-cta {
+      margin-top: 36px;
+      display: inline-block;
+      padding: 14px 40px;
+      background: linear-gradient(135deg, var(--pink), var(--mid));
+      color: #fff;
+      font-family: 'Cinzel Decorative', serif;
+      font-size: 0.9rem;
+      letter-spacing: 0.12em;
+      border-radius: 99px;
+      text-decoration: none;
+      box-shadow: 0 0 20px var(--pink-glow), 0 4px 20px rgba(0,0,0,0.15);
+      animation: pulseGlow 3s ease infinite, fadeIn 0.8s ease 2s both;
+      transition: transform 0.2s ease;
+    }
+    .hero-cta:hover { transform: translateY(-3px) scale(1.04); }
+
+    .hero-scroll-hint {
+      position: absolute; bottom: 32px;
+      font-size: 0.75rem; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--pink); opacity: 0.6;
+      animation: fadeIn 1s ease 2.5s both;
+    }
+
+    /* ─── SECTIONS ─── */
+    .quest-section {
+      min-height: 70vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 80px 24px;
+      position: relative;
+    }
+
+    .level-card {
+      max-width: 700px; width: 100%;
+      background: rgba(255,255,255,0.55);
+      border: 1px solid rgba(255,61,172,0.2);
+      border-radius: 24px;
+      padding: clamp(28px, 5vw, 56px);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 40px rgba(255,61,172,0.08), 0 2px 8px rgba(0,0,0,0.05);
+      /* LOCKED STATE */
+      opacity: 0.25;
+      filter: blur(2px) grayscale(0.5);
+      transform: translateY(30px);
+      transition: opacity 0.7s ease, filter 0.7s ease, transform 0.7s ease, box-shadow 0.7s ease;
+    }
+    .level-card.unlocked {
+      opacity: 1;
+      filter: none;
+      transform: translateY(0);
+      box-shadow: 0 8px 40px rgba(255,61,172,0.18), 0 2px 8px rgba(0,0,0,0.06);
+      animation: pulseGlow 4s ease infinite;
+    }
+    .lock-icon {
+      font-size: 2rem; margin-bottom: 16px; display: block;
+      transition: transform 0.4s ease;
+    }
+    .level-card.unlocked .lock-icon { transform: rotate(20deg) scale(1.2); }
+
+    .level-tag {
+      font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase;
+      color: var(--pink); font-weight: 600; margin-bottom: 10px;
+      display: block;
+    }
+    .level-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(1.3rem, 3.5vw, 2rem);
+      color: #2a0a1f; margin-bottom: 16px; line-height: 1.25;
+    }
+    .level-desc {
+      font-size: 0.95rem; color: #5a1e45; line-height: 1.75;
+    }
+    .level-badge {
+      display: inline-block; margin-top: 20px;
+      padding: 6px 18px;
+      border: 1.5px solid var(--pink-glow);
+      border-radius: 99px;
+      font-size: 0.7rem; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--pink);
+      background: rgba(255,61,172,0.07);
+    }
+    .level-card.unlocked .level-badge {
+      background: linear-gradient(135deg, var(--pink), var(--mid));
+      color: #fff; border-color: transparent;
+    }
+
+    /* ─── BOSS SECTION ─── */
+    #boss-section {
+      min-height: 80vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 80px 24px;
+    }
+    .boss-card {
+      max-width: 760px; width: 100%;
+      background: linear-gradient(135deg, #2a0a1f 0%, #4a0d30 100%);
+      border: 2px solid var(--pink);
+      border-radius: 28px;
+      padding: clamp(36px, 6vw, 72px);
+      text-align: center;
+      box-shadow: 0 0 60px var(--pink-glow), 0 0 120px rgba(255,61,172,0.1);
+      opacity: 0.2; filter: blur(2px);
+      transform: scale(0.95);
+      transition: opacity 0.8s ease, filter 0.8s ease, transform 0.8s ease;
+    }
+    .boss-card.unlocked {
+      opacity: 1; filter: none; transform: scale(1);
+      animation: pulseGlow 2.5s ease infinite;
+    }
+    .boss-emoji { font-size: 4rem; margin-bottom: 20px; display: block; }
+    .boss-title {
+      font-family: 'Cinzel Decorative', serif;
+      font-size: clamp(1.6rem, 5vw, 2.8rem);
+      background: var(--shimmer);
+      background-size: 300% 300%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 2.5s ease infinite;
+      margin-bottom: 16px;
+    }
+    .boss-desc {
+      color: var(--pink-light);
+      font-size: 1rem; line-height: 1.8; max-width: 480px; margin: 0 auto;
+      opacity: 0.85;
+    }
+    .boss-divider {
+      width: 80px; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--pink), transparent);
+      margin: 28px auto;
+    }
+
+    /* ─── TWO COLUMN LAYOUT ─── */
+    .two-col-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      max-width: 960px; width: 100%;
+      margin: 0 auto;
+    }
+    @media (min-width: 768px) {
+      .two-col-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      text-align: center; padding: 40px 24px;
+      font-size: 0.75rem; color: #9b3e7a;
+      letter-spacing: 0.1em;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── LOADING OVERLAY ── -->
+  <div id="loading-overlay">
+    <div class="loading-sparkles" id="sparkles-container"></div>
+    <div class="loading-logo">⚔️ Window Quest</div>
+    <div class="loading-sub">Loading your quest…</div>
+    <div class="loading-bar-wrap">
+      <div class="loading-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- ── PROGRESS BAR ── -->
+  <div id="progress-bar"></div>
+
+  <!-- ── HUD ── -->
+  <div id="hud">
+    <div class="hud-label">Viewport</div>
+    <div class="hud-value" id="hud-size">— × —</div>
+    <div class="hud-label">Device</div>
+    <div class="hud-device" id="hud-device">—</div>
+  </div>
+
+  <!-- ── BOSS BANNER ── -->
+  <div id="boss-banner">⚠️ Boss Approaching!</div>
+
+  <!-- ── HERO ── -->
+  <section id="hero">
+    <div class="hero-eyebrow">Window Events Quest</div>
+    <h1 class="hero-title">Start Quest</h1>
+    <p class="hero-sub">The realm of Browser Events lies in darkness. Five ancient seals lock its power. Only a true warrior who scrolls with purpose can break them. Will you answer the call?</p>
+    <a href="#level-1" class="hero-cta">Begin ✦</a>
+    <div class="hero-scroll-hint">↓ Scroll to begin ↓</div>
+  </section>
+
+  <!-- ── LEVEL 1 ── -->
+  <section class="quest-section" id="level-1">
+    <div class="level-card" data-level="1">
+
+      <span class="level-tag">Level 01 · Load Event</span>
+      <h2 class="level-title">The Awakening</h2>
+      <p class="level-desc">
+       You broke the first seal! The window.load spell was cast the moment every rune on this page â€” images, scripts, enchanted fonts â€” fully materialized. Unlike the weaker DOMContentLoaded incantation, this one waits for everything. It banished the darkness of the loading screen and summoned your quest into the light. 
+      </p>
+      <span class="level-badge">🔓 Unlocked</span>
+    </div>
+  </section>
+
+  <!-- ── LEVEL 2 ── -->
+  <section class="quest-section" id="level-2">
+    <div class="level-card" data-level="2">
+     
+      <span class="level-tag">Level 02 · Resize Event</span>
+      <h2 class="level-title">The Shape Shifter</h2>
+      <p class="level-desc">
+       The arena bends to your will! The window.resize enchantment watches as the battlefield changes shape. Glance at your HUD â€” it reveals the arena's true dimensions and your Warrior Class: Mobile Scout, Tablet Knight, or Desktop Warlord. The spell is debounced, so it only activates once you've stopped shifting â€” no wasted mana. 
+      </p>
+      <span class="level-badge">🔓 Unlocked</span>
+    </div>
+  </section>
+
+  <!-- ── LEVEL 3 & 4 SIDE BY SIDE ── -->
+  <section class="quest-section" id="level-3">
+    <div class="two-col-grid">
+      <div class="level-card" data-level="3">
+       
+        <span class="level-tag">Level 03 · Scroll Progress</span>
+        <h2 class="level-title">The Pathfinder</h2>
+        <p class="level-desc">
+Every step deeper into the realm fuels the Shimmer Bar above â€” your quest progress, measured in pure scroll power. A throttled scroll listener tracks your descent without exhausting the kingdom's resources. The further you go, the more the bar blazes pink.         </p>
+        <span class="level-badge">🔓 Unlocked</span>
+      </div>
+      <div class="level-card" data-level="4">
+       
+        <span class="level-tag">Level 04 · Section Unlocks</span>
+        <h2 class="level-title">The Revealer</h2>
+        <p class="level-desc">
+The forbidden tomes were hidden in shadow â€” blurred, locked, unreachable. But as your eyes fell upon them, the seals shattered. Each card listened for your gaze through the scroll oracle, then burst from darkness into glowing life. You cannot unsee what has been revealed.         </p>
+        <span class="level-badge">🔓 Unlocked</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── LEVEL 5 ── -->
+  <section class="quest-section" id="level-5">
+    <div class="level-card" data-level="5">
+     
+      <span class="level-tag">Level 05 · Performance</span>
+      <h2 class="level-title">The Optimizer</h2>
+      <p class="level-desc">
+Raw power unchecked is chaos. The scroll and resize spirits can strike hundreds of times per second, bringing the kingdom to its knees. Wise warriors use Throttle â€” a shield that limits strikes to once per interval â€” and Debounce â€” a charm that waits for stillness before acting. Master both, and the realm runs smooth as silk.       </p>
+      <span class="level-badge">🔓 Unlocked</span>
+    </div>
+  </section>
+
+  <!-- ── BOSS ── -->
+  <section id="boss-section">
+    <div class="boss-card" id="boss-card">
+      <span class="boss-emoji">🐉</span>
+      <div class="boss-title">Final Boss</div>
+      <div class="boss-divider"></div>
+      <p class="boss-desc">
+All five seals lie shattered at your feet. You wielded Load to pierce the darkness, Resize to bend the arena, and Scroll to march ever forward. You throttled when the realm demanded speed, and debounced when it demanded patience. 
+
+The Dragon of Browser Events has been slain. You are the Window Warrior.       </p>
+      <br>
+      <span class="level-badge" style="background:linear-gradient(135deg,#ff3dac,#9b3e7a);color:#fff;border:none;font-size:0.8rem;padding:10px 28px;">
+        ✦ Quest Complete ✦
+      </span>
+    </div>
+  </section>
+
+  <footer>✦ Window Quest &nbsp;·&nbsp; Built with load · resize · scroll ✦</footer>
+
+  <script>
+
+  /* THROTTLE & DEBOUNCE */
+
+// THROTTLE → run at most once every 'delay' ms
+function throttle(fn, delay) {
+  let lastTime = 0;
+  return function () {
+    const now = Date.now();
+    if (now - lastTime >= delay) {
+      lastTime = now;
+      fn();
+    }
+  };
+}
+
+// DEBOUNCE → run function only after user stops action for 'delay' ms
+function debounce(fn, delay) {
+  let timer;
+  return function () {
+    clearTimeout(timer);
+    timer = setTimeout(fn, delay);
+  };
+}
+ 
+  /* 2. LOADING SCREEN*/
+
+window.addEventListener("load", function () {
+  setTimeout(() => {
+    document.getElementById("loading-overlay").classList.add("hidden");
+  }, 2000);
+
+  updateHUD(); 
+});
+
+ 
+  /* 3. HUD (viewport info)*/
+
+function getDeviceLabel(width) {
+  if (width < 640) return "Mobile";
+  if (width < 1024) return "Tablet";
+  return "Desktop";
+}
+
+function updateHUD() {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  document.getElementById("hud-size").textContent = width + " × " + height;
+  document.getElementById("hud-device").textContent = getDeviceLabel(width);
+}
+
+window.addEventListener("resize", debounce(updateHUD, 120));
+
+/* 
+   4. SCROLL FEATURES
+ */
+
+const progressBar = document.getElementById("progress-bar");
+const bossBanner = document.getElementById("boss-banner");
+const bossCard = document.getElementById("boss-card");
+const levelCards = document.querySelectorAll(".level-card");
+
+let prevPct = 0; 
+
+function handleScroll() {
+  const scrollTop = window.scrollY;
+  const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+  const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+
+ 
+  progressBar.style.width = pct + "%";
+
+  // --- show boss banner when crossing 70% downward ---
+  if (pct >= 70 && prevPct < 70) {
+    bossBanner.classList.add("show");
+    setTimeout(() => bossBanner.classList.remove("show"), 4000);
+  }
+
+  prevPct = pct; 
+
+  // --- unlock level cards when visible ---
+  const viewBottom = scrollTop + window.innerHeight;
+  levelCards.forEach(card => {
+    const cardTop = card.offsetTop;
+    if (viewBottom > cardTop + 80) {
+      card.classList.add("unlocked");
+    }
+  });
+  if (viewBottom > document.documentElement.scrollHeight - window.innerHeight * 0.3) {
+    bossCard.classList.add("unlocked");
+  }
+}
+
+// throttled scroll listener
+window.addEventListener("scroll", throttle(handleScroll, 40));
+</script>
+</body>
+</html>
